@@ -376,6 +376,11 @@ class TestRenderGraphvizFile(unittest.TestCase):
         self.assertEqual(dot_contents,
                          'digraph AST {\nfield1 [label="field(foo)"]\n}')
 
+    def test_dot_file_quoted_field(self):
+        result = parser.Parser().parse(r'"a\"b\\c"')
+        self.assertIn(r'field1 [label="field(a\"b\\c)"]',
+                      result._render_dot_file())
+
     def test_dot_file_subexpr(self):
         p = parser.Parser()
         result = p.parse('foo.bar')

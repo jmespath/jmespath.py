@@ -1,3 +1,4 @@
+import json
 import operator
 
 from jmespath import functions
@@ -319,8 +320,9 @@ class GraphvizVisitor(Visitor):
         return '\n'.join(self._lines)
 
     def _visit(self, node, current):
-        self._lines.append('%s [label="%s(%s)"]' % (
-            current, node['type'], node.get('value', '')))
+        label = '%s(%s)' % (node['type'], node.get('value', ''))
+        self._lines.append('%s [label=%s]' % (
+            current, json.dumps(label, ensure_ascii=False)))
         for child in node.get('children', []):
             child_name = '%s%s' % (child['type'], self._count)
             self._count += 1
