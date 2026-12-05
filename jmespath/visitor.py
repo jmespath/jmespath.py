@@ -2,37 +2,7 @@ import operator
 
 from jmespath import functions
 from jmespath.compat import string_type
-from numbers import Number
-
-
-def _equals(x, y):
-    if _is_special_number_case(x, y):
-        return False
-    else:
-        return x == y
-
-
-def _is_special_number_case(x, y):
-    # We need to special case comparing 0 or 1 to
-    # True/False.  While normally comparing any
-    # integer other than 0/1 to True/False will always
-    # return False.  However 0/1 have this:
-    # >>> 0 == True
-    # False
-    # >>> 0 == False
-    # True
-    # >>> 1 == True
-    # True
-    # >>> 1 == False
-    # False
-    #
-    # Also need to consider that:
-    # >>> 0 in [True, False]
-    # True
-    if _is_actual_number(x) and x in (0, 1):
-        return isinstance(y, bool)
-    elif _is_actual_number(y) and y in (0, 1):
-        return isinstance(x, bool)
+from jmespath.functions import _equals, _is_actual_number
 
 
 def _is_comparable(x):
@@ -41,19 +11,6 @@ def _is_comparable(x):
     # it's been added back.  This should eventually become
     # part of the official spec.
     return _is_actual_number(x) or isinstance(x, string_type)
-
-
-def _is_actual_number(x):
-    # We need to handle python's quirkiness with booleans,
-    # specifically:
-    #
-    # >>> isinstance(False, int)
-    # True
-    # >>> isinstance(True, int)
-    # True
-    if isinstance(x, bool):
-        return False
-    return isinstance(x, Number)
 
 
 class Options(object):

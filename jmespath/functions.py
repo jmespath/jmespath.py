@@ -1,5 +1,6 @@
 import math
 import json
+from numbers import Number
 
 from jmespath import exceptions
 from jmespath.compat import string_type as STRING_TYPE
@@ -33,6 +34,56 @@ REVERSE_TYPES_MAP = {
     'number': ('float', 'int', 'long'),
     'expref': ('_Expression',),
 }
+
+
+def _equals(x, y):
+    if _is_special_number_case(x, y):
+        return False
+    else:
+        return x == y
+
+
+def _is_special_number_case(x, y):
+    # We need to special case comparing 0 or 1 to
+    # True/False.  While normally comparing any
+    # integer other than 0/1 to True/False will always
+    # return False.  However 0/1 have this:
+    # >>> 0 == True
+    # False
+    # >>> 0 == False
+    # True
+    # >>> 1 == True
+    # True
+    # >>> 1 == False
+    # False
+    #
+    # Also need to consider that:
+    # >>> 0 in [True, False]
+    # True
+    if _is_actual_number(x) and x in (0, 1):
+        return isinstance(y, bool)
+    elif _is_actual_number(y) and y in (0, 1):
+        return isinstance(x, bool)
+
+
+def _is_special_number_operand(x):
+    # True if x is a value that _is_special_number_case() can trigger on,
+    # that is, a value whose python == result can disagree with JMESPath
+    # equality.  Only booleans and the numbers 0 and 1 qualify.
+    return isinstance(x, bool) or (_is_actual_number(x) and x in (0, 1))
+
+
+def _is_actual_number(x):
+    # We need to handle python's quirkiness with booleans,
+    # specifically:
+    #
+    # >>> isinstance(False, int)
+    # True
+    # >>> isinstance(True, int)
+    # True
+    if isinstance(x, bool):
+        return False
+    return isinstance(x, Number)
 
 
 def signature(*arguments):
@@ -212,6 +263,12 @@ class Functions(metaclass=FunctionRegistry):
 
     @signature({'types': ['array', 'string']}, {'types': []})
     def _func_contains(self, subject, search):
+        if isinstance(subject, list) and _is_special_number_operand(search):
+            # ``search in subject`` compares with ``==``, which in python
+            # makes True == 1 and False == 0.  For the handful of values
+            # where that differs from JMESPath equality, compare element by
+            # element the way the ``==`` operator does.
+            return any(_equals(element, search) for element in subject)
         return search in subject
 
     @signature({'types': ['string', 'array', 'object']})
