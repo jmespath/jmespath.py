@@ -18,6 +18,20 @@ class TestFunctions(unittest.TestCase):
         result = jmespath.search('max([*].to_string(@))', data)
         self.assertEqual(json.loads(result), str(data[-1]))
 
+    def test_contains_does_not_conflate_booleans_and_numbers(self):
+        # ``contains`` on an array compares for equality, and must use the
+        # same equality semantics as the ``==`` operator: in JMESPath a
+        # boolean is never equal to a number, even though python considers
+        # True == 1 and False == 0.
+        self.assertFalse(jmespath.search('contains(@, `true`)', [1, 2, 3]))
+        self.assertFalse(jmespath.search('contains(@, `false`)', [0, 2, 3]))
+        self.assertFalse(jmespath.search('contains(@, `1`)', [True]))
+        self.assertFalse(jmespath.search('contains(@, `0`)', [False]))
+        # Equality across numeric types is still honored.
+        self.assertTrue(jmespath.search('contains(@, `1.0`)', [1]))
+        self.assertTrue(jmespath.search('contains(@, `true`)', [True]))
+        self.assertTrue(jmespath.search('contains(@, `false`)', [False]))
+
     def test_type_error_messages(self):
         with self.assertRaises(exceptions.JMESPathTypeError) as e:
             jmespath.search('length(@)', 2)
