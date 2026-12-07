@@ -81,7 +81,9 @@ JMESPath expression each time you search a new document.
 
 Run it now, within your browser:
 
-https://env.now/bash+python/gh/jmespath/jmespath.py?entrypoint=bootup.run
+.. image:: https://env.now/badges/run-now.svg
+   :target: https://env.now/bash+python/gh/jmespath/jmespath.py?entrypoint=bootup.run
+   :alt: Run now on env.now
 
 Options
 -------
