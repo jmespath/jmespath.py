@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+# Query a small JSON document through the source CLI.
+printf '%s\n' '{"people":[{"name":"Alice","score":9},{"name":"Bob","score":4}]}' |
+    PYTHONPATH=. python3 bin/jp.py 'people[?score > `5`].name'

@@ -79,6 +79,10 @@ This is useful if you're going to use the same jmespath expression to
 search multiple documents.  This avoids having to reparse the
 JMESPath expression each time you search a new document.
 
+Run it now, within your browser:
+
+https://env.now/bash+python/gh/jmespath/jmespath.py?entrypoint=bootup.run
+
 Options
 -------
 
