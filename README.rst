@@ -59,7 +59,7 @@ and give it the jmespath expression and the data:
 .. code:: python
 
     >>> import jmespath
-    >>> path = jmespath.search('foo.bar', {'foo': {'bar': 'baz'}})
+    >>> jmespath.search('foo.bar', {'foo': {'bar': 'baz'}})
     'baz'
 
 Similar to the ``re`` module, you can use the ``compile`` function
@@ -84,21 +84,31 @@ Options
 
 You can provide an instance of ``jmespath.Options`` to control how
 a JMESPath expression is evaluated.  The most common scenario for
-using an ``Options`` instance is if you want to have ordered output
-of your dict keys.  To do this you can use either of these options:
+using an ``Options`` instance is to return an ``OrderedDict`` with keys
+in the order specified by the expression:
 
 .. code:: python
 
+    >>> from collections import OrderedDict
     >>> import jmespath
-    >>> jmespath.search('{a: a, b: b}',
-    ...                 mydata,
-    ...                 jmespath.Options(dict_cls=collections.OrderedDict))
+    >>> data = {'b': 2, 'a': 1}
+    >>> options = jmespath.Options(dict_cls=OrderedDict)
+    >>> result = jmespath.search('{a: a, b: b}', data, options=options)
+    >>> list(result.items())
+    [('a', 1), ('b', 2)]
 
+You can also pass ``options`` to a compiled expression:
 
+.. code:: python
+
+    >>> from collections import OrderedDict
     >>> import jmespath
+    >>> data = {'b': 2, 'a': 1}
+    >>> options = jmespath.Options(dict_cls=OrderedDict)
     >>> parsed = jmespath.compile('{a: a, b: b}')
-    >>> parsed.search(mydata,
-    ...               jmespath.Options(dict_cls=collections.OrderedDict))
+    >>> result = parsed.search(data, options=options)
+    >>> list(result.items())
+    [('a', 1), ('b', 2)]
 
 
 Custom Functions
