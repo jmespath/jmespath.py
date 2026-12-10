@@ -108,6 +108,14 @@ class TestRegexLexer(unittest.TestCase):
         tokens = list(self.lexer.tokenize('``'))
         self.assert_tokens(tokens, [{'type': 'literal', 'value': ''}])
 
+    def test_json_constants_are_not_literals(self):
+        # Python's json module parses these, JSON itself has no such
+        # values, so they take the same path as any other invalid JSON.
+        for expression in ['`NaN`', '`Infinity`', '`-Infinity`']:
+            tokens = list(self.lexer.tokenize(expression))
+            self.assert_tokens(tokens, [{'type': 'literal',
+                                         'value': expression[1:-1]}])
+
     def test_position_information(self):
         tokens = list(self.lexer.tokenize('foo'))
         self.assertEqual(

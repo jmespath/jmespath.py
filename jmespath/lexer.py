@@ -5,6 +5,12 @@ from json import loads
 from jmespath.exceptions import LexerError, EmptyExpressionError
 
 
+def _reject_json_constant(value):
+    # Python's json module accepts NaN, Infinity and -Infinity.  None of
+    # them are valid JSON, so they aren't valid JMESPath literals either.
+    raise ValueError("%s is not valid JSON" % value)
+
+
 class Lexer(object):
     START_IDENTIFIER = set(string.ascii_letters + '_')
     VALID_IDENTIFIER = set(string.ascii_letters + string.digits + '_')
@@ -160,7 +166,8 @@ class Lexer(object):
         lexeme = self._consume_until('`').replace('\\`', '`')
         try:
             # Assume it is valid JSON and attempt to parse.
-            parsed_json = loads(lexeme)
+            parsed_json = loads(lexeme,
+                                parse_constant=_reject_json_constant)
         except ValueError:
             try:
                 # Invalid JSON values should be converted to quoted
