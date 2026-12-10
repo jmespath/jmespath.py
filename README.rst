@@ -60,6 +60,7 @@ and give it the jmespath expression and the data:
 
     >>> import jmespath
     >>> path = jmespath.search('foo.bar', {'foo': {'bar': 'baz'}})
+    >>> path
     'baz'
 
 Similar to the ``re`` module, you can use the ``compile`` function
@@ -89,16 +90,22 @@ of your dict keys.  To do this you can use either of these options:
 
 .. code:: python
 
+    >>> import collections
     >>> import jmespath
+    >>> mydata = {'a': 1, 'b': 2}
     >>> jmespath.search('{a: a, b: b}',
     ...                 mydata,
     ...                 jmespath.Options(dict_cls=collections.OrderedDict))
+    OrderedDict({'a': 1, 'b': 2})
 
 
+    >>> import collections
     >>> import jmespath
+    >>> mydata = {'a': 1, 'b': 2}
     >>> parsed = jmespath.compile('{a: a, b: b}')
     >>> parsed.search(mydata,
     ...               jmespath.Options(dict_cls=collections.OrderedDict))
+    OrderedDict({'a': 1, 'b': 2})
 
 
 Custom Functions
