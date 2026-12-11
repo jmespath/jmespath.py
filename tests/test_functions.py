@@ -55,3 +55,29 @@ class TestFunctions(unittest.TestCase):
         self.assertEqual(
             str(exception),
             'Expected at least 1 argument for function not_null(), received 0')
+
+    def test_to_number_rejects_non_json_numbers(self):
+        # int() and float() accept all of these, the JSON number grammar
+        # does not, and the spec says a string that isn't a valid JSON
+        # number converts to null.
+        for value in ['NaN', 'nan', 'Infinity', '-Infinity', 'inf',
+                      '1_000', ' 42 ', '+5', '05', '\u0661\u0662']:
+            self.assertIsNone(jmespath.search('to_number(@)', value), value)
+
+    def test_to_number_still_parses_json_numbers(self):
+        self.assertEqual(jmespath.search('to_number(@)', '4'), 4)
+        self.assertEqual(jmespath.search('to_number(@)', '-1.5'), -1.5)
+        self.assertEqual(jmespath.search('to_number(@)', '1e21'), 1e21)
+
+    def test_to_number_of_expref_is_null(self):
+        self.assertIsNone(jmespath.search('to_number(&foo)', {}))
+
+    def test_nan_string_does_not_pass_a_numeric_bound(self):
+        # A NaN is not null and type() calls it a number, but every
+        # ordering comparison against it is false.
+        data = {'items': [{'amount': '10'}, {'amount': '5000'},
+                          {'amount': 'NaN'}]}
+        self.assertEqual(
+            jmespath.search('items[?to_number(amount) != null && '
+                            '!(to_number(amount) > `1000`)].amount', data),
+            ['10'])

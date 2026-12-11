@@ -1,5 +1,7 @@
 import math
 import json
+import re
+from numbers import Number
 
 from jmespath import exceptions
 from jmespath.compat import string_type as STRING_TYPE
@@ -33,6 +35,13 @@ REVERSE_TYPES_MAP = {
     'number': ('float', 'int', 'long'),
     'expref': ('_Expression',),
 }
+
+
+# The JSON number grammar from RFC 8259 section 6.  to_number() checks a
+# string against this instead of handing it to int()/float(), which accept
+# values JSON does not.
+_JSON_NUMBER = re.compile(
+    r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?')
 
 
 def signature(*arguments):
@@ -195,20 +204,20 @@ class Functions(metaclass=FunctionRegistry):
 
     @signature({'types': []})
     def _func_to_number(self, arg):
-        if isinstance(arg, (list, dict, bool)):
-            return None
-        elif arg is None:
-            return None
-        elif isinstance(arg, (int, float)):
-            return arg
-        else:
+        if isinstance(arg, STRING_TYPE):
+            # int()/float() accept NaN, Infinity, "1_000", " 42 ", "+5",
+            # "05" and non-ASCII decimal digits, none of which are JSON
+            # numbers, so the string has to match the grammar first.
+            if _JSON_NUMBER.fullmatch(arg) is None:
+                return None
             try:
                 return int(arg)
             except ValueError:
-                try:
-                    return float(arg)
-                except ValueError:
-                    return None
+                return float(arg)
+        elif isinstance(arg, bool) or not isinstance(arg, Number):
+            return None
+        else:
+            return arg
 
     @signature({'types': ['array', 'string']}, {'types': []})
     def _func_contains(self, subject, search):
