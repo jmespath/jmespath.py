@@ -32,6 +32,16 @@ class TestFunctions(unittest.TestCase):
         # 4. Mention the actual type.
         self.assertIn('received: "number"', str(exception))
 
+    def test_min_max_by_reject_mixed_key_types(self):
+        for function in ('min_by', 'max_by'):
+            for first, second in ((1, '2'), ('1', 2)):
+                with self.subTest(function=function, first=first):
+                    with self.assertRaises(exceptions.JMESPathTypeError) as e:
+                        jmespath.search(function + '(@, &key)',
+                                        [{'key': first}, {'key': second}])
+                    self.assertEqual(e.exception.function_name, function)
+                    self.assertEqual(e.exception.current_value, second)
+
     def test_singular_in_error_message(self):
         with self.assertRaises(exceptions.ArityError) as e:
             jmespath.search('length(@, @)', [0, 1])
