@@ -212,7 +212,19 @@ class Functions(metaclass=FunctionRegistry):
 
     @signature({'types': ['array', 'string']}, {'types': []})
     def _func_contains(self, subject, search):
-        return search in subject
+        if isinstance(subject, STRING_TYPE):
+            if not isinstance(search, STRING_TYPE):
+                return False
+            return search in subject
+        # Python's ``in`` operator considers ``1 == True`` and ``0 == False``
+        # because ``bool`` is a subclass of ``int``. JMESPath equality does
+        # not conflate booleans with numbers, so compare element types as
+        # well as values. See GH-406.
+        return any(
+            item == search
+            and not (isinstance(item, bool) ^ isinstance(search, bool))
+            for item in subject
+        )
 
     @signature({'types': ['string', 'array', 'object']})
     def _func_length(self, arg):
