@@ -55,3 +55,27 @@ class TestFunctions(unittest.TestCase):
         self.assertEqual(
             str(exception),
             'Expected at least 1 argument for function not_null(), received 0')
+
+    def test_contains_string_subject_non_string_search(self):
+        # GH-406: contains() with a string subject and a non-string
+        # search argument must return False instead of raising TypeError.
+        self.assertFalse(jmespath.search('contains(a, `123`)', {'a': 'foobar'}))
+        self.assertFalse(jmespath.search('contains(a, `null`)', {'a': 'foobar'}))
+        self.assertFalse(jmespath.search('contains(a, `true`)', {'a': 'foobar'}))
+        self.assertFalse(jmespath.search('contains(a, `[1]`)', {'a': 'foobar'}))
+        # String search against a string subject still works.
+        self.assertTrue(jmespath.search("contains(a, 'bar')", {'a': 'foobar'}))
+        self.assertFalse(jmespath.search("contains(a, 'baz')", {'a': 'foobar'}))
+
+    def test_contains_does_not_conflate_bool_and_int(self):
+        # GH-406: JMESPath equality does not treat true == 1 or false == 0,
+        # so contains() must not report a bool as present in a number list
+        # (or vice versa) even though Python's `in` operator does.
+        self.assertFalse(jmespath.search('contains(`[true]`, `1`)', {}))
+        self.assertFalse(jmespath.search('contains(`[false]`, `0`)', {}))
+        self.assertFalse(jmespath.search('contains(`[1]`, `true`)', {}))
+        self.assertFalse(jmespath.search('contains(`[0]`, `false`)', {}))
+        # Same-type comparisons still work.
+        self.assertTrue(jmespath.search('contains(`[true]`, `true`)', {}))
+        self.assertTrue(jmespath.search('contains(`[1]`, `1`)', {}))
+        self.assertFalse(jmespath.search('contains(`[1]`, `2`)', {}))
