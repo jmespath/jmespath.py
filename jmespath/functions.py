@@ -116,7 +116,7 @@ class Functions(metaclass=FunctionRegistry):
         # elements (for example a function can require a
         # list of numbers or a list of strings).
         # Arrays are the only types that can have subtypes.
-        if allowed_subtypes:
+        if allowed_subtypes and actual_typename in REVERSE_TYPES_MAP['array']:
             self._subtype_check(current, allowed_subtypes,
                                 types, function_name)
 
