@@ -347,14 +347,21 @@ class Functions(metaclass=FunctionRegistry):
             return None
 
     def _create_key_func(self, expref, allowed_types, function_name):
+        required_types = allowed_types
+
         def keyfunc(x):
+            nonlocal required_types
             result = expref.visit(expref.expression, x)
             actual_typename = type(result).__name__
             jmespath_type = self._convert_to_jmespath_type(actual_typename)
             # allowed_types is in term of jmespath types, not python types.
-            if jmespath_type not in allowed_types:
+            if jmespath_type not in required_types:
                 raise exceptions.JMESPathTypeError(
-                    function_name, result, jmespath_type, allowed_types)
+                    function_name, result, jmespath_type, required_types)
+            # Numbers and strings have no ordering between them, so the
+            # first key narrows the allowed types down to its own type
+            # for the remaining elements.
+            required_types = [jmespath_type]
             return result
         return keyfunc
 

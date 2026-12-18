@@ -18,6 +18,16 @@ class TestFunctions(unittest.TestCase):
         result = jmespath.search('max([*].to_string(@))', data)
         self.assertEqual(json.loads(result), str(data[-1]))
 
+    def test_min_by_and_max_by_reject_mixed_key_types(self):
+        # sort_by() already pins the key type to the type of the first
+        # element, min_by()/max_by() have to do the same.
+        data = [{'key': 3}, {'key': 'a'}]
+        for expression in ['min_by(@, &key)', 'max_by(@, &key)']:
+            with self.assertRaises(exceptions.JMESPathTypeError):
+                jmespath.search(expression, data)
+            with self.assertRaises(exceptions.JMESPathTypeError):
+                jmespath.search(expression, list(reversed(data)))
+
     def test_type_error_messages(self):
         with self.assertRaises(exceptions.JMESPathTypeError) as e:
             jmespath.search('length(@)', 2)

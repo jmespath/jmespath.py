@@ -52,6 +52,17 @@ class TestPythonSpecificCases(unittest.TestCase):
         # yet, but this was regression from 0.9.0 so it's been added back.
         self.assertTrue(jmespath.search('a < b', {'a': '2016', 'b': '2017'}))
 
+    def test_mixed_string_and_number_ordering_is_null(self):
+        # There's no ordering between a string and a number, so the
+        # comparison yields null instead of reaching python's operators.
+        for expression in ['a < b', 'a <= b', 'a > b', 'a >= b']:
+            self.assertIsNone(
+                jmespath.search(expression, {'a': '2016', 'b': 2017}))
+            self.assertIsNone(
+                jmespath.search(expression, {'a': 2016, 'b': '2017'}))
+        self.assertEqual(
+            jmespath.search('[?age >= `18`].age', [{'age': '21'}]), [])
+
     @unittest.skipIf(not hasattr(sys, 'maxint'), 'Test requires long() type')
     def test_can_handle_long_ints(self):
         result = sys.maxint + 1

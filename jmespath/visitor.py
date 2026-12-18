@@ -35,12 +35,19 @@ def _is_special_number_case(x, y):
         return isinstance(x, bool)
 
 
-def _is_comparable(x):
+def _is_comparable(x, y):
     # The spec doesn't officially support string types yet,
     # but enough people are relying on this behavior that
     # it's been added back.  This should eventually become
     # part of the official spec.
-    return _is_actual_number(x) or isinstance(x, string_type)
+    #
+    # Ordering only exists within one of those two types.  A number
+    # against a string has no ordering, and handing that pair to
+    # python's comparison operators raises TypeError, so it is treated
+    # the same as any other non orderable operand and yields null.
+    if _is_actual_number(x):
+        return _is_actual_number(y)
+    return isinstance(x, string_type) and isinstance(y, string_type)
 
 
 def _is_actual_number(x):
@@ -152,8 +159,7 @@ class TreeInterpreter(Visitor):
             left = self.visit(node['children'][0], value)
             right = self.visit(node['children'][1], value)
             num_types = (int, float)
-            if not (_is_comparable(left) and
-                    _is_comparable(right)):
+            if not _is_comparable(left, right):
                 return None
             return comparator_func(left, right)
 
