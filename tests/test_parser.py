@@ -97,6 +97,28 @@ class TestParser(unittest.TestCase):
         result = parsed.search({'foo': {'bar': {'baz': 'CORRECT'}, 'qux': 'qux'}})
         self.assertEqual(result, {"bar": "CORRECT", "qux": "qux"})
 
+    def test_missing_hash_separator_points_to_next_key(self):
+        for expression, key in [('{a: a b: b}', 'b'),
+                                ('foo.{a: {x: x} "b": y}', '"b"')]:
+            with self.subTest(expression=expression):
+                with self.assertRaises(exceptions.ParseError) as raised:
+                    self.parser.parse(expression)
+                self.assertEqual(raised.exception.lex_position,
+                                 expression.index(key))
+
+    def test_repeated_slice_bound_points_to_second_number(self):
+        cases = [('[:0 2]', 4), ('[1:2-3]', 4), ('[::1 2]', 5),
+                 ('a[1:3:0-2]', 7)]
+        for expression, position in cases:
+            with self.subTest(expression=expression):
+                with self.assertRaises(exceptions.ParseError) as raised:
+                    self.parser.parse(expression)
+                self.assertEqual(raised.exception.lex_position, position)
+
+    def test_nested_hash_with_slice_bounds(self):
+        parsed = self.parser.parse('{a: [:0], b: {c: [:: -1]}}')
+        self.assertEqual(parsed.search([1, 2]), {'a': [], 'b': {'c': [2, 1]}})
+
     def test_function_call_with_and_statement(self):
         self.assert_parsed_ast(
             'f(@ && @)',
