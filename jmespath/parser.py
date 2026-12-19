@@ -237,7 +237,7 @@ class Parser(object):
                     self._raise_parse_error_for_token(
                         self._lookahead_token(0), 'syntax error')
                 self._advance()
-            elif current_token == 'number':
+            elif current_token == 'number' and parts[index] is None:
                 parts[index] = self._lookahead_token(0)['value']
                 self._advance()
             else:
@@ -392,11 +392,10 @@ class Parser(object):
             value = self._expression(0)
             node = ast.key_val_pair(key_name=key_name, node=value)
             pairs.append(node)
-            if self._current_token() == 'comma':
-                self._match('comma')
-            elif self._current_token() == 'rbrace':
+            if self._current_token() == 'rbrace':
                 self._match('rbrace')
                 break
+            self._match('comma')
         return ast.multi_select_dict(nodes=pairs)
 
     def _parse_projection_rhs(self, binding_power):
