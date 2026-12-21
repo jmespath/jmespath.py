@@ -156,9 +156,8 @@ class Parser(object):
         # You can't have a quoted identifier as a function
         # name.
         if self._current_token() == 'lparen':
-            t = self._lookahead_token(0)
             raise exceptions.ParseError(
-                0, t['value'], t['type'],
+                token['start'], token['value'], token['type'],
                 'Quoted identifier not allowed for function names.')
         return field
 

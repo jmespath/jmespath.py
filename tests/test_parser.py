@@ -127,6 +127,14 @@ class TestErrorMessages(unittest.TestCase):
             self.fail(
                 "ParseError not raised for bad expression: %s" % expression)
 
+    def test_quoted_function_name_after_dot(self):
+        error_message = (
+            'Quoted identifier not allowed for function names.: '
+            'Parse error at column 4, token "bar" (QUOTED_IDENTIFIER), '
+            'for expression:\n"foo."bar"()"\n'
+            '     ^')
+        self.assert_error_message('foo."bar"()', error_message)
+
     def test_bad_parse(self):
         with self.assertRaises(exceptions.ParseError):
             self.parser.parse('foo]baz')
