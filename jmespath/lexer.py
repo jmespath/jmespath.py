@@ -89,7 +89,7 @@ class Lexer(object):
             elif self._current == '=':
                 if self._next() == '=':
                     yield {'type': 'eq', 'value': '==',
-                        'start': self._position - 1, 'end': self._position}
+                        'start': self._position - 1, 'end': self._position + 1}
                     self._next()
                 else:
                     if self._current is None:
@@ -203,6 +203,6 @@ class Lexer(object):
         if next_char == expected:
             self._next()
             return {'type': match_type, 'value': current + next_char,
-                    'start': start, 'end': start + 1}
+                    'start': start, 'end': start + 2}
         return {'type': else_type, 'value': current,
-                'start': start, 'end': start}
+                'start': start, 'end': start + 1}
