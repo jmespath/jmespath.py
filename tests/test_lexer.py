@@ -26,6 +26,15 @@ class TestRegexLexer(unittest.TestCase):
         stripped.pop()
         self.assertEqual(stripped, expected)
 
+    def test_operator_spans_include_the_whole_operator(self):
+        for operator in ('|', '||', '&', '&&', '<', '<=', '>', '>=',
+                         '!', '!=', '=='):
+            for suffix in ('', ' rhs'):
+                expression = 'lhs ' + operator + suffix
+                token = list(self.lexer.tokenize(expression))[1]
+                self.assertEqual(expression[token['start']:token['end']],
+                                 operator)
+
     def test_empty_string(self):
         with self.assertRaises(EmptyExpressionError):
             list(self.lexer.tokenize(''))
