@@ -38,6 +38,18 @@ The ``*`` can also be used for hash types::
 
 The expression: ``foo.*.name`` will return ["one", "two"].
 
+JMESPath syntax is different from jq syntax.  For example, given the data::
+
+   {"foo": "bar", "a": "b", "c": "d"}
+
+Use ``foo`` to select the top-level ``foo`` value; a leading dot such as
+``.foo`` is not valid JMESPath syntax.  To select multiple values, use a
+multiselect list such as ``[a, c]``, which returns ["b", "d"].  The jq form
+``[.a, .c]`` is not valid JMESPath syntax.
+
+For the complete language grammar and standard functions, see the
+`JMESPath specification <https://jmespath.org/specification.html>`_.
+
 
 Installation
 ============
