@@ -88,6 +88,15 @@ class TestRegexLexer(unittest.TestCase):
             {'type': 'literal', 'value': [0, 1]},
         ])
 
+    def test_raw_string_control_characters(self):
+        for codepoint in range(0x20):
+            with self.subTest(codepoint=codepoint):
+                value = chr(codepoint)
+                tokens = list(self.lexer.tokenize("'" + value + "'"))
+                self.assert_tokens(tokens, [
+                    {'type': 'literal', 'value': value},
+                ])
+
     def test_literal_string(self):
         tokens = list(self.lexer.tokenize('`foobar`'))
         self.assert_tokens(tokens, [
