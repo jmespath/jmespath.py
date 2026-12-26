@@ -9,6 +9,12 @@ from jmespath import exceptions
 
 class TestFunctions(unittest.TestCase):
 
+    def test_sort_functions_leave_input_unchanged(self):
+        for expression in ('sort(@)', 'sort_by(@, &@)'):
+            data = [3, 1, 2]
+            self.assertEqual(jmespath.search(expression, data), [1, 2, 3])
+            self.assertEqual(data, [3, 1, 2])
+
     def test_can_max_datetimes(self):
         # This is python specific behavior, but JMESPath does not specify what
         # you should do with language specific types.  We're going to add the
