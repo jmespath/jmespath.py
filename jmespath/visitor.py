@@ -6,10 +6,17 @@ from numbers import Number
 
 
 def _equals(x, y):
-    if _is_special_number_case(x, y):
-        return False
-    else:
+    if type(x) is bool:
+        if type(y) is bool:
+            return x is y
+        if _is_actual_number(y) and (y == 0 or y == 1):
+            return False
         return x == y
+    if type(y) is bool:
+        if _is_actual_number(x) and (x == 0 or x == 1):
+            return False
+        return x == y
+    return x == y
 
 
 def _is_special_number_case(x, y):
@@ -29,10 +36,11 @@ def _is_special_number_case(x, y):
     # Also need to consider that:
     # >>> 0 in [True, False]
     # True
-    if _is_actual_number(x) and x in (0, 1):
-        return isinstance(y, bool)
-    elif _is_actual_number(y) and y in (0, 1):
-        return isinstance(x, bool)
+    if type(y) is bool:
+        return _is_actual_number(x) and (x == 0 or x == 1)
+    if type(x) is bool:
+        return _is_actual_number(y) and (y == 0 or y == 1)
+    return False
 
 
 def _is_comparable(x):
@@ -40,6 +48,11 @@ def _is_comparable(x):
     # but enough people are relying on this behavior that
     # it's been added back.  This should eventually become
     # part of the official spec.
+    tx = type(x)
+    if tx is int or tx is float or tx is string_type:
+        return True
+    if tx is bool or x is None or tx is list or tx is dict:
+        return False
     return _is_actual_number(x) or isinstance(x, string_type)
 
 
@@ -51,7 +64,10 @@ def _is_actual_number(x):
     # True
     # >>> isinstance(True, int)
     # True
-    if isinstance(x, bool):
+    tx = type(x)
+    if tx is int or tx is float:
+        return True
+    if tx is bool or tx is str or x is None or tx is list or tx is dict:
         return False
     return isinstance(x, Number)
 
@@ -86,10 +102,11 @@ class Visitor(object):
 
     def visit(self, node, *args, **kwargs):
         node_type = node['type']
-        method = self._method_cache.get(node_type)
-        if method is None:
+        try:
+            method = self._method_cache[node_type]
+        except KeyError:
             method = getattr(
-                self, 'visit_%s' % node['type'], self.default_visit)
+                self, 'visit_%s' % node_type, self.default_visit)
             self._method_cache[node_type] = method
         return method(node, *args, **kwargs)
 
@@ -106,7 +123,7 @@ class TreeInterpreter(Visitor):
         'lte': operator.le,
         'gte': operator.ge
     }
-    _EQUALITY_OPS = ['eq', 'ne']
+    _EQUALITY_OPS = ('eq', 'ne')
     MAP_TYPE = dict
 
     def __init__(self, options=None):
@@ -122,40 +139,69 @@ class TreeInterpreter(Visitor):
         else:
             self._functions = functions.Functions()
 
+    def _get_method(self, node_type):
+        try:
+            return self._method_cache[node_type]
+        except KeyError:
+            method = getattr(
+                self, 'visit_%s' % node_type, self.default_visit)
+            self._method_cache[node_type] = method
+            return method
+
+    def _visit(self, node, value):
+        node_type = node['type']
+        try:
+            method = self._method_cache[node_type]
+        except KeyError:
+            method = getattr(
+                self, 'visit_%s' % node_type, self.default_visit)
+            self._method_cache[node_type] = method
+        return method(node, value)
+
     def default_visit(self, node, *args, **kwargs):
         raise NotImplementedError(node['type'])
 
     def visit_subexpression(self, node, value):
         result = value
-        for node in node['children']:
-            result = self.visit(node, result)
+        cache = self._method_cache
+        for child in node['children']:
+            node_type = child['type']
+            try:
+                method = cache[node_type]
+            except KeyError:
+                method = self._get_method(node_type)
+            result = method(child, result)
         return result
 
     def visit_field(self, node, value):
+        if type(value) is dict:
+            return value.get(node['value'])
         try:
             return value.get(node['value'])
         except AttributeError:
             return None
 
     def visit_comparator(self, node, value):
-        # Common case: comparator is == or !=
-        comparator_func = self.COMPARATOR_FUNC[node['value']]
-        if node['value'] in self._EQUALITY_OPS:
-            return comparator_func(
-                self.visit(node['children'][0], value),
-                self.visit(node['children'][1], value)
-            )
-        else:
-            # Ordering operators are only valid for numbers.
-            # Evaluating any other type with a comparison operator
-            # will yield a None value.
-            left = self.visit(node['children'][0], value)
-            right = self.visit(node['children'][1], value)
-            num_types = (int, float)
-            if not (_is_comparable(left) and
-                    _is_comparable(right)):
-                return None
-            return comparator_func(left, right)
+        op = node['value']
+        children = node['children']
+        left = self._visit(children[0], value)
+        right = self._visit(children[1], value)
+        if op == 'eq':
+            return _equals(left, right)
+        if op == 'ne':
+            return not _equals(left, right)
+        # Ordering operators are only valid for numbers (and strings).
+        # Evaluating any other type with a comparison operator
+        # will yield a None value.
+        t_left = type(left)
+        t_right = type(right)
+        if (t_left is int or t_left is float) and (t_right is int or t_right is float):
+            return self.COMPARATOR_FUNC[op](left, right)
+        if t_left is string_type and t_right is string_type:
+            return self.COMPARATOR_FUNC[op](left, right)
+        if not (_is_comparable(left) and _is_comparable(right)):
+            return None
+        return self.COMPARATOR_FUNC[op](left, right)
 
     def visit_current(self, node, value):
         return value
@@ -164,36 +210,45 @@ class TreeInterpreter(Visitor):
         return _Expression(node['children'][0], self)
 
     def visit_function_expression(self, node, value):
-        resolved_args = []
-        for child in node['children']:
-            current = self.visit(child, value)
-            resolved_args.append(current)
+        visit = self._visit
+        resolved_args = [visit(child, value) for child in node['children']]
         return self._functions.call_function(node['value'], resolved_args)
 
     def visit_filter_projection(self, node, value):
-        base = self.visit(node['children'][0], value)
+        children = node['children']
+        base = self._visit(children[0], value)
         if not isinstance(base, list):
             return None
-        comparator_node = node['children'][2]
+        rhs_node = children[1]
+        comparator_node = children[2]
+        comp_visit = self._get_method(comparator_node['type'])
+        rhs_visit = self._get_method(rhs_node['type'])
         collected = []
+        append = collected.append
+        is_true = self._is_true
         for element in base:
-            if self._is_true(self.visit(comparator_node, element)):
-                current = self.visit(node['children'][1], element)
+            matched = comp_visit(comparator_node, element)
+            if matched is True or (
+                matched is not False and matched is not None and is_true(matched)
+            ):
+                current = rhs_visit(rhs_node, element)
                 if current is not None:
-                    collected.append(current)
+                    append(current)
         return collected
 
     def visit_flatten(self, node, value):
-        base = self.visit(node['children'][0], value)
+        base = self._visit(node['children'][0], value)
         if not isinstance(base, list):
             # Can't flatten the object if it's not a list.
             return None
         merged_list = []
+        extend = merged_list.extend
+        append = merged_list.append
         for element in base:
             if isinstance(element, list):
-                merged_list.extend(element)
+                extend(element)
             else:
-                merged_list.append(element)
+                append(element)
         return merged_list
 
     def visit_identity(self, node, value):
@@ -211,8 +266,9 @@ class TreeInterpreter(Visitor):
 
     def visit_index_expression(self, node, value):
         result = value
-        for node in node['children']:
-            result = self.visit(node, result)
+        visit = self._visit
+        for child in node['children']:
+            result = visit(child, result)
         return result
 
     def visit_slice(self, node, value):
@@ -222,7 +278,7 @@ class TreeInterpreter(Visitor):
         return value[s]
 
     def visit_key_val_pair(self, node, value):
-        return self.visit(node['children'][0], value)
+        return self._visit(node['children'][0], value)
 
     def visit_literal(self, node, value):
         return node['value']
@@ -231,32 +287,38 @@ class TreeInterpreter(Visitor):
         if value is None:
             return None
         collected = self._dict_cls()
+        visit = self._visit
         for child in node['children']:
-            collected[child['value']] = self.visit(child, value)
+            if child['type'] == 'key_val_pair':
+                collected[child['value']] = visit(child['children'][0], value)
+            else:
+                collected[child['value']] = visit(child, value)
         return collected
 
     def visit_multi_select_list(self, node, value):
         if value is None:
             return None
-        collected = []
-        for child in node['children']:
-            collected.append(self.visit(child, value))
-        return collected
+        visit = self._visit
+        return [visit(child, value) for child in node['children']]
 
     def visit_or_expression(self, node, value):
-        matched = self.visit(node['children'][0], value)
+        children = node['children']
+        matched = self._visit(children[0], value)
         if self._is_false(matched):
-            matched = self.visit(node['children'][1], value)
+            matched = self._visit(children[1], value)
         return matched
 
     def visit_and_expression(self, node, value):
-        matched = self.visit(node['children'][0], value)
-        if self._is_false(matched):
+        children = node['children']
+        matched = self._visit(children[0], value)
+        if matched is False or matched is None or (
+            matched is not True and self._is_false(matched)
+        ):
             return matched
-        return self.visit(node['children'][1], value)
+        return self._visit(children[1], value)
 
     def visit_not_expression(self, node, value):
-        original_result = self.visit(node['children'][0], value)
+        original_result = self._visit(node['children'][0], value)
         if _is_actual_number(original_result) and original_result == 0:
             # Special case for 0, !0 should be false, not true.
             # 0 is not a special cased integer in jmespath.
@@ -265,43 +327,57 @@ class TreeInterpreter(Visitor):
 
     def visit_pipe(self, node, value):
         result = value
-        for node in node['children']:
-            result = self.visit(node, result)
+        visit = self._visit
+        for child in node['children']:
+            result = visit(child, result)
         return result
 
     def visit_projection(self, node, value):
-        base = self.visit(node['children'][0], value)
+        children = node['children']
+        base = self._visit(children[0], value)
         if not isinstance(base, list):
             return None
+        rhs_node = children[1]
+        rhs_visit = self._get_method(rhs_node['type'])
         collected = []
+        append = collected.append
         for element in base:
-            current = self.visit(node['children'][1], element)
+            current = rhs_visit(rhs_node, element)
             if current is not None:
-                collected.append(current)
+                append(current)
         return collected
 
     def visit_value_projection(self, node, value):
-        base = self.visit(node['children'][0], value)
+        children = node['children']
+        base = self._visit(children[0], value)
         try:
             base = base.values()
         except AttributeError:
             return None
+        rhs_node = children[1]
+        rhs_visit = self._get_method(rhs_node['type'])
         collected = []
+        append = collected.append
         for element in base:
-            current = self.visit(node['children'][1], element)
+            current = rhs_visit(rhs_node, element)
             if current is not None:
-                collected.append(current)
+                append(current)
         return collected
 
     def _is_false(self, value):
         # This looks weird, but we're explicitly using equality checks
         # because the truth/false values are different between
         # python and jmespath.
-        return (value == '' or value == [] or value == {} or value is None or
-                value is False)
+        if value:
+            return False
+        return (value is False or value is None or
+                value == '' or value == [] or value == {})
 
     def _is_true(self, value):
-        return not self._is_false(value)
+        if value:
+            return True
+        return not (value is False or value is None or
+                    value == '' or value == [] or value == {})
 
 
 class GraphvizVisitor(Visitor):
