@@ -15,6 +15,14 @@ For example, given this document::
 
 The jmespath expression ``foo.bar`` will return "baz".
 
+If a key contains a literal dot, enclose the key in double quotes.
+For example::
+
+    {"props": {"data.value": "one", "data": {"value": "two"}}}
+
+The expression ``props."data.value"`` returns "one", while
+``props.data.value`` returns "two".
+
 JMESPath also supports:
 
 Referencing elements in a list.  Given the data::
