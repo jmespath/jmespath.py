@@ -456,5 +456,51 @@
             "result": [0, 0]
          }
      ]
+},
+{
+    "given": {
+        "foo": {
+            "": {"bar": {"baz": 123}},
+            "regular": {"bar": {"baz": 123}},
+            "missing": {},
+            "nullvalue": {"bar": null}
+        }
+    },
+    "cases": [
+        {
+            "expression": "foo.*.bar.*",
+            "result": [[123], [123]]
+        },
+        {
+            "expression": "foo.*.bar.* | [0]",
+            "result": [123]
+        },
+        {
+            "expression": "foo.*.bar.*[]",
+            "result": [123, 123]
+        },
+        {
+            "expression": "foo.*.bar | *",
+            "result": null
+        }
+    ]
+},
+{
+    "given": {
+        "a": {
+            "b": {"c": {"d": "AAAA"}},
+            "b2": {"c": {"d": "DDDD"}}
+        }
+    },
+    "cases": [
+        {
+            "expression": "a.*.c.d",
+            "result": ["AAAA", "DDDD"]
+        },
+        {
+            "expression": "a.*.c | [*].d",
+            "result": ["AAAA", "DDDD"]
+        }
+    ]
 }
 ]
