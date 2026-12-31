@@ -94,8 +94,13 @@ class Functions(metaclass=FunctionRegistry):
         for i in range(len(signature)):
             allowed_types = signature[i]['types']
             if allowed_types:
-                self._type_check_single(actual[i], allowed_types,
-                                        function_name)
+                if signature[i].get('variadic'):
+                    for value in actual[i:]:
+                        self._type_check_single(value, allowed_types,
+                                                function_name)
+                else:
+                    self._type_check_single(actual[i], allowed_types,
+                                            function_name)
 
     def _type_check_single(self, current, types, function_name):
         # Type checking involves checking the top level type,
