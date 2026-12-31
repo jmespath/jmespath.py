@@ -55,3 +55,14 @@ class TestFunctions(unittest.TestCase):
         self.assertEqual(
             str(exception),
             'Expected at least 1 argument for function not_null(), received 0')
+
+    def test_merge_rejects_non_object_variadic_arguments(self):
+        for expr in (
+            'merge(`{"a": 1}`, `null`)',
+            'merge(`{"a": 1}`, `[["b", 2]]`)',
+            'merge(`{"a": 1}`, `"bc"`)',
+        ):
+            with self.subTest(expr=expr):
+                with self.assertRaises(exceptions.JMESPathTypeError):
+                    jmespath.search(expr, {})
+
