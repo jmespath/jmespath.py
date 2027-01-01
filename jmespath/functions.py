@@ -310,20 +310,24 @@ class Functions(metaclass=FunctionRegistry):
     def _func_sort_by(self, array, expref):
         if not array:
             return array
-        # sort_by allows for the expref to be either a number of
-        # a string, so we have some special logic to handle this.
-        # We evaluate the first array element and verify that it's
-        # either a string of a number.  We then create a key function
-        # that validates that type, which requires that remaining array
-        # elements resolve to the same type as the first element.
-        required_type = self._convert_to_jmespath_type(
-            type(expref.visit(expref.expression, array[0])).__name__)
-        if required_type not in ['number', 'string']:
-            raise exceptions.JMESPathTypeError(
-                'sort_by', array[0], required_type, ['string', 'number'])
-        keyfunc = self._create_key_func(expref,
-                                        [required_type],
-                                        'sort_by')
+        # Learn the required type from the first key computed by sorted().
+        # Evaluating it separately would repeat every nested sort_by.
+        required_type = None
+
+        def keyfunc(element):
+            nonlocal required_type
+            key = expref.visit(expref.expression, element)
+            key_type = self._convert_to_jmespath_type(type(key).__name__)
+            if required_type is None:
+                if key_type not in ('number', 'string'):
+                    raise exceptions.JMESPathTypeError(
+                        'sort_by', element, key_type, ['string', 'number'])
+                required_type = key_type
+            elif key_type != required_type:
+                raise exceptions.JMESPathTypeError(
+                    'sort_by', key, key_type, [required_type])
+            return key
+
         return list(sorted(array, key=keyfunc))
 
     @signature({'types': ['array']}, {'types': ['expref']})
